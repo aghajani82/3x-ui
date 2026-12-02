@@ -385,3 +385,58 @@
 .column-picker-check {
   pointer-events: none;
 }
+
+/* Resize affordance for the desktop clients table. */
+.clients-page .client-column-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding-inline-end: 8px;
+  box-sizing: border-box;
+}
+
+.clients-page .client-column-title-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clients-page .client-column-resize-handle {
+  position: absolute;
+  inset-inline-end: -8px;
+  top: -8px;
+  bottom: -8px;
+  z-index: 5;
+  display: flex;
+  width: 14px;
+  align-items: stretch;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.clients-page .client-column-resize-handle::after {
+  width: 2px;
+  border-radius: 2px;
+  background: var(--ant-color-border-secondary);
+  content: '';
+  transition:
+    background-color 120ms ease,
+    width 120ms ease;
+}
+
+.clients-page .client-column-resize-handle:hover::after,
+.clients-page .client-column-resize-handle:focus-visible::after {
+  width: 3px;
+  background: var(--ant-color-primary);
+}
+
+body.client-column-resizing,
+body.client-column-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
