@@ -386,7 +386,6 @@
   pointer-events: none;
 }
 
-
 /* Resize affordance for the desktop clients table. */
 .clients-page .client-column-title {
   position: relative;
@@ -425,7 +424,9 @@
   border-radius: 2px;
   background: var(--ant-color-border-secondary);
   content: '';
-  transition: background-color 120ms ease, width 120ms ease;
+  transition:
+    background-color 120ms ease,
+    width 120ms ease;
 }
 
 .clients-page .client-column-resize-handle:hover::after,
