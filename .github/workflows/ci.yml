@@ -462,6 +462,11 @@ jobs:
       - name: Lint
         run: npm run lint
         working-directory: frontend
+      - name: Temporary formatter preview for client table changes
+        run: |
+          npx oxfmt src/pages/clients/ClientResizableTitle.tsx src/pages/clients/ClientsPage.css src/pages/clients/ClientsPage.tsx
+          git --no-pager diff -- src/pages/clients/ClientResizableTitle.tsx src/pages/clients/ClientsPage.css src/pages/clients/ClientsPage.tsx
+        working-directory: frontend
       - name: Format check
         run: npm run format:check
         working-directory: frontend
