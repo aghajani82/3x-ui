@@ -102,6 +102,7 @@ export default function ClientResizableTitle({
   const handleKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
+      event.stopPropagation();
       onReset();
       return;
     }
