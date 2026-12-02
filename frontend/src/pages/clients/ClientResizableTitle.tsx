@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react';
 
 interface ResizeState {
   pointerId: number;
@@ -125,7 +125,7 @@ export default function ClientResizableTitle({
     onResizeEnd(nextWidth);
   };
 
-  const handleDoubleClick = (event: React.MouseEvent<HTMLSpanElement>) => {
+  const handleDoubleClick = (event: MouseEvent<HTMLSpanElement>) => {
     event.preventDefault();
     event.stopPropagation();
     onReset();
