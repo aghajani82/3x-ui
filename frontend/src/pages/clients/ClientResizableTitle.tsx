@@ -48,19 +48,14 @@ export default function ClientResizableTitle({
   );
 
   const calculateWidth = (clientX: number, state: ResizeState) =>
-    clamp(
-      state.startWidth + (clientX - state.startX) * state.direction,
-      minWidth,
-      maxWidth,
-    );
+    clamp(state.startWidth + (clientX - state.startX) * state.direction, minWidth, maxWidth);
 
   const handlePointerDown = (event: PointerEvent<HTMLSpanElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
 
-    const direction =
-      window.getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+    const direction = window.getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
 
     drag.current = {
       pointerId: event.pointerId,
@@ -111,15 +106,10 @@ export default function ClientResizableTitle({
     event.preventDefault();
     event.stopPropagation();
 
-    const direction =
-      window.getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+    const direction = window.getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
     const visualDelta = event.key === 'ArrowRight' ? 1 : -1;
     const step = event.shiftKey ? 1 : 10;
-    const nextWidth = clamp(
-      widthRef.current + visualDelta * direction * step,
-      minWidth,
-      maxWidth,
-    );
+    const nextWidth = clamp(widthRef.current + visualDelta * direction * step, minWidth, maxWidth);
 
     widthRef.current = nextWidth;
     onResize(nextWidth);
