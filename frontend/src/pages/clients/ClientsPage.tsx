@@ -1261,9 +1261,7 @@ export default function ClientsPage() {
   );
 
   const [hiddenColumns, setHiddenColumns] = useHiddenClientColumns();
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(
-    readClientColumnWidths,
-  );
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(readClientColumnWidths);
 
   const updateClientColumnWidth = useCallback((key: string, width: number, persist = false) => {
     setColumnWidths((current) => ({ ...current, [key]: width }));
@@ -1279,11 +1277,7 @@ export default function ClientsPage() {
         if (!limits || !column.title || typeof column.title === 'function') return column;
 
         const defaultWidth = typeof column.width === 'number' ? column.width : limits.min;
-        const width = clampClientColumnWidth(
-          key,
-          columnWidths[key] ?? defaultWidth,
-          defaultWidth,
-        );
+        const width = clampClientColumnWidth(key, columnWidths[key] ?? defaultWidth, defaultWidth);
 
         return {
           ...column,
