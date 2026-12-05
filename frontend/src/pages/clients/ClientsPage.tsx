@@ -94,13 +94,6 @@ const TextModal = lazy(() => import('@/components/feedback/TextModal'));
 const PromptModal = lazy(() => import('@/components/feedback/PromptModal'));
 import { ClientInboundChips, ClientRowActions } from './RowCells';
 import ClientColumnPicker from './ClientColumnPicker';
-import ClientResizableTitle from './ClientResizableTitle';
-import {
-  CLIENT_COLUMN_WIDTH_LIMITS,
-  clampClientColumnWidth,
-  readClientColumnWidths,
-  saveClientColumnWidth,
-} from './columnWidths';
 import { clientColumnOptions, hideClientColumns, useHiddenClientColumns } from './columnVisibility';
 import { emptyFilters, activeFilterCount } from './filters';
 import type { ClientFilters } from './filters';
@@ -1261,42 +1254,11 @@ export default function ClientsPage() {
   );
 
   const [hiddenColumns, setHiddenColumns] = useHiddenClientColumns();
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(readClientColumnWidths);
-
-  const updateClientColumnWidth = useCallback((key: string, width: number, persist = false) => {
-    setColumnWidths((current) => ({ ...current, [key]: width }));
-    if (persist) saveClientColumnWidth(key, width);
-  }, []);
 
   const columnOptions = useMemo(() => clientColumnOptions(baseColumns), [baseColumns]);
   const columns = useMemo(
-    () =>
-      hideClientColumns(baseColumns, hiddenColumns).map((column) => {
-        const key = typeof column.key === 'string' ? column.key : '';
-        const limits = CLIENT_COLUMN_WIDTH_LIMITS[key];
-        if (!limits || !column.title || typeof column.title === 'function') return column;
-
-        const defaultWidth = typeof column.width === 'number' ? column.width : limits.min;
-        const width = clampClientColumnWidth(key, columnWidths[key] ?? defaultWidth, defaultWidth);
-
-        return {
-          ...column,
-          width,
-          title: (
-            <ClientResizableTitle
-              title={column.title}
-              columnKey={key}
-              width={width}
-              minWidth={limits.min}
-              maxWidth={limits.max}
-              onResize={(nextWidth) => updateClientColumnWidth(key, nextWidth)}
-              onResizeEnd={(nextWidth) => updateClientColumnWidth(key, nextWidth, true)}
-              onReset={() => updateClientColumnWidth(key, defaultWidth, true)}
-            />
-          ),
-        };
-      }),
-    [baseColumns, hiddenColumns, columnWidths, updateClientColumnWidth],
+    () => hideClientColumns(baseColumns, hiddenColumns),
+    [baseColumns, hiddenColumns],
   );
 
   const rowClassName = useCallback(
