@@ -51,6 +51,11 @@
   line-height: 1.1;
 }
 
+.brand-text {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
 .brand-actions {
   display: inline-flex;
   align-items: center;

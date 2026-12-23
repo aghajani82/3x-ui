@@ -1349,6 +1349,10 @@ jobs:
           fi
           grep -Fq 'forkRepo             = "aghajani82/3x-ui"' internal/web/service/panel/panel.go
           grep -Fq 'ghcr.io/' .github/workflows/docker.yml
+          grep -Fq 'Aghajani Edition' frontend/src/layouts/AppSidebar.tsx
+          grep -Fq 'Aghajani Edition' frontend/src/pages/login/LoginPage.tsx
+          grep -Fq "Aghajani Edition" frontend/src/hooks/usePageTitle.ts
+          grep -Fq 'https://github.com/aghajani82/3x-ui' frontend/src/layouts/AppSidebar.tsx
           if grep -iqE 'ghcr.io/mhsanaei/3x-ui|hsanaeii/3x-ui' .github/workflows/docker.yml; then
             echo "Docker image destination must remain this fork."
             exit 1
