@@ -2,6 +2,7 @@ name: CI
 
 on:
   workflow_dispatch:
+
   pull_request:
     paths:
       - "**.go"
@@ -21,6 +22,7 @@ on:
       - "scripts/report_guard.py"
       - ".github/mutation/**"
       - ".github/workflows/mutation.yml"
+
   push:
     branches:
       - main
