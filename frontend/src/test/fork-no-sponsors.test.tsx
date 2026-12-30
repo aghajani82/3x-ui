@@ -8,7 +8,7 @@ describe('fork policy: no paid sponsor placements', () => {
   test.each(['login', 'dashboard', 'page'] as const)(
     '%s slot renders nothing',
     (slot) => {
-    const { container } = render(<SponsorSlot slot={slot} />);
+      const { container } = render(<SponsorSlot slot={slot} />);
       expect(container.innerHTML).toBe('');
     },
   );
