@@ -10,15 +10,10 @@ describe('fork policy: no paid sponsor placements', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  test('the panel never receives a sponsored item from its frontend query', () => {
-    function QueryReader() {
-      const result = useSponsorsQuery();
-      return <output data-testid="result">{JSON.stringify(result)}</output>;
-    }
-
-    const { getByTestId } = render(<QueryReader />);
-    expect(getByTestId('result').textContent).toBe(
-      JSON.stringify({ data: { sponsors: [] }, fetched: true }),
-    );
+  test('the frontend never returns sponsored data', () => {
+    expect(useSponsorsQuery()).toEqual({
+      data: { sponsors: [] },
+      fetched: true,
+    });
   });
 });
