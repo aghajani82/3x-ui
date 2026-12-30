@@ -78,7 +78,7 @@ func isDockerImage() bool {
 }
 
 var (
-	githubReleaseBaseURL   = panelReleaseAPI"
+	githubReleaseBaseURL   = panelReleaseAPI
 	downloadPanelUpdaterFn = downloadPanelUpdater
 )
 
