@@ -17,7 +17,7 @@ import {
   Tabs,
   message,
 } from 'antd';
-import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
 import {
   deriveWireguardPublicKey,
@@ -60,7 +60,13 @@ import {
 } from '@/lib/xray/inbound-tls-defaults';
 import { MASQUE_DEFAULT_PATH } from '@/schemas/protocols/stream/masque';
 import { NODE_ELIGIBLE_PROTOCOLS } from '@/lib/xray/node-protocols';
-import { VLESS_AUTH_LABEL_KEYS, vlessEncryptionAuthKind } from '@/lib/xray/vless-encryption';
+import {
+  VLESS_AUTH_LABEL_KEYS,
+  setVlessEncryptionRttMode,
+  vlessEncryptionAuthKind,
+  vlessEncryptionRttMode,
+  type VlessRttMode,
+} from '@/lib/xray/vless-encryption';
 import { SniffingSchema } from '@/schemas/primitives/sniffing';
 import { TcpStreamSettingsSchema } from '@/schemas/protocols/stream/tcp';
 import { KcpStreamSettingsSchema } from '@/schemas/protocols/stream/kcp';
@@ -117,7 +123,7 @@ const SHARE_ADDR_HOSTNAME_RE =
 
 function inboundPopupContainer(trigger?: HTMLElement): HTMLElement {
   return (
-    trigger?.closest<HTMLElement>('.ant-modal-body') ?? trigger?.parentElement ?? document.body
+    trigger?.closest<HTMLElement>('.ant-modal-container') ?? trigger?.parentElement ?? document.body
   );
 }
 
@@ -198,6 +204,7 @@ interface InboundFormModalProps {
   open: boolean;
   onClose: () => void;
   onSaved: () => void;
+  isCurrentView?: () => boolean;
   mode: 'add' | 'edit';
   dbInbound: DBInbound | null;
   dbInbounds: DBInbound[];
@@ -256,6 +263,7 @@ export default function InboundFormModal({
   open,
   onClose,
   onSaved,
+  isCurrentView,
   mode,
   dbInbound,
   dbInbounds,
@@ -276,11 +284,13 @@ export default function InboundFormModal({
   const [scanResult, setScanResult] = useState<RealityScanResult | null>(null);
   const [formSession, setFormSession] = useState(0);
   const [activeTab, setActiveTab] = useState('basic');
+  const wNodeId = useWatch({ control, name: 'nodeId' }) ?? null;
   const {
     fallbacks,
     hasStoredFallbacks,
     fallbacksLoaded,
     fallbackChildOptions,
+    fallbackOptionsFor,
     loadFallbacks,
     saveFallbacks,
     addFallback,
@@ -288,7 +298,7 @@ export default function InboundFormModal({
     removeFallback,
     moveFallback,
     addAllFallbacks,
-  } = useInboundFallbacks(dbInbound, dbInbounds);
+  } = useInboundFallbacks(dbInbound, dbInbounds, availableNodes, wNodeId);
 
   const selectableNodes = (availableNodes || []).filter((n) => n.enable);
   const protocol = (useWatch({ control, name: 'protocol' }) ?? '') as string;
@@ -330,22 +340,24 @@ export default function InboundFormModal({
   const wPort = useWatch({ control, name: 'port' });
   const wListen = (useWatch({ control, name: 'listen' }) ?? '') as string;
   const isUdsListen = wListen.startsWith('/') || wListen.startsWith('@');
-  const wNodeId = useWatch({ control, name: 'nodeId' }) ?? null;
   const shareAddrStrategy = useWatch({ control, name: 'shareAddrStrategy' }) ?? 'node';
   const wTag = (useWatch({ control, name: 'tag' }) ?? '') as string;
   const wSsNetwork = useWatch({ control, name: 'settings.network' });
   const wTunnelNetwork = useWatch({ control, name: 'settings.allowedNetwork' });
+  const wAlpn = useWatch({ control, name: 'streamSettings.tlsSettings.alpn' });
+  const alpnKey = Array.isArray(wAlpn) ? wAlpn.join(',') : '';
   const wTotal = (useWatch({ control, name: 'total' }) as number | undefined) ?? 0;
   const wExpiry = (useWatch({ control, name: 'expiryTime' }) as number | undefined) ?? 0;
   const trafficReset = useWatch({ control, name: 'trafficReset' }) ?? 'never';
   const autoTagRef = useRef(true);
-  const lastWrittenTagRef = useRef('');
+  const lastWrittenTagRef = useRef<string | null>('');
   const realityWatchDraft = useRef<RealityWatchEntry | null>(null);
+  const editedInboundId = useRef<number | null>(null);
   const currentTagInput = (): InboundTagInput => ({
     port: typeof wPort === 'number' ? wPort : 0,
     nodeId: typeof wNodeId === 'number' ? wNodeId : null,
     protocol,
-    streamSettings: { network },
+    streamSettings: { network, tlsSettings: { alpn: wAlpn } },
     settings: { network: wSsNetwork, allowedNetwork: wTunnelNetwork, udp: mixedUdpOn },
   });
   const hasVlessDecryption =
@@ -440,7 +452,7 @@ export default function InboundFormModal({
     return false;
   };
 
-  const getNewVlessEnc = async (authId: string) => {
+  const getNewVlessEnc = async (authId: string, rttMode: VlessRttMode) => {
     if (!authId) return;
     setSaving(true);
     try {
@@ -452,10 +464,16 @@ export default function InboundFormModal({
       const block = (obj.auths || []).find((a) => matchesVlessAuth(a, authId));
       if (!block) return;
       setV('settings.decryption', block.decryption);
-      setV('settings.encryption', block.encryption);
+      setV('settings.encryption', setVlessEncryptionRttMode(block.encryption, rttMode));
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleChangeVlessRttMode = (mode: VlessRttMode) => {
+    const enc = typeof vlessEncryption === 'string' ? vlessEncryption : '';
+    const updated = setVlessEncryptionRttMode(enc, mode);
+    if (updated !== enc) setV('settings.encryption', updated);
   };
 
   const clearVlessEnc = () => {
@@ -463,14 +481,14 @@ export default function InboundFormModal({
     setV('settings.encryption', 'none');
   };
 
-  const vlessAuthKind = vlessEncryptionAuthKind(
-    typeof vlessEncryption === 'string' ? vlessEncryption : '',
-  );
+  const vlessEncStr = typeof vlessEncryption === 'string' ? vlessEncryption : '';
+  const vlessAuthKind = vlessEncryptionAuthKind(vlessEncStr);
+  const vlessRttMode = vlessEncryptionRttMode(vlessEncStr);
   const selectedVlessAuth = (() => {
-    const enc = typeof vlessEncryption === 'string' ? vlessEncryption : '';
-    if (!enc || enc === 'none') return 'None';
+    if (!vlessEncStr || vlessEncStr === 'none') return 'None';
     if (!vlessAuthKind) return t('pages.inbounds.vlessAuthCustom');
-    return t(VLESS_AUTH_LABEL_KEYS[vlessAuthKind]);
+    const base = t(VLESS_AUTH_LABEL_KEYS[vlessAuthKind]);
+    return vlessRttMode ? `${base}, ${vlessRttMode}` : base;
   })();
 
   useEffect(() => {
@@ -482,7 +500,9 @@ export default function InboundFormModal({
     methods.reset(initial);
     setFormSession((n) => n + 1);
     realityWatchDraft.current = null;
+    editedInboundId.current = mode === 'edit' && dbInbound ? dbInbound.id : null;
     savedInboundId.current = null;
+    setScanning(false);
     setScanResult(null);
     setActiveTab('basic');
     const initialTag = (initial.tag ?? '') as string;
@@ -509,8 +529,12 @@ export default function InboundFormModal({
 
   useEffect(() => {
     if (!open) return;
-    if (wTag === lastWrittenTagRef.current) return;
-    autoTagRef.current = isAutoInboundTag(wTag, currentTagInput());
+    // Read live: on open this runs before wTag has rendered the reset value (#7872).
+    const currentTag = (getV('tag') as string | undefined) ?? '';
+    if (currentTag === lastWrittenTagRef.current) return;
+    // The operator edited the tag, so a later return to the recorded value is an edit too.
+    lastWrittenTagRef.current = null;
+    autoTagRef.current = isAutoInboundTag(currentTag, currentTagInput());
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, wTag]);
 
@@ -522,7 +546,7 @@ export default function InboundFormModal({
       setV('tag', next);
     }
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
-  }, [open, wPort, wNodeId, protocol, network, mixedUdpOn, wSsNetwork, wTunnelNetwork]);
+  }, [open, wPort, wNodeId, protocol, network, mixedUdpOn, wSsNetwork, wTunnelNetwork, alpnKey]);
 
   /*
    * Keep the strategy value inside the visible option set: when `node` isn't
@@ -607,6 +631,7 @@ export default function InboundFormModal({
   }, [mode, methods]);
 
   const saveValues = async () => {
+    if (isCurrentView?.() === false) return;
     // settings.fallbacks has no bound field; shouldUnregister=false keeps it from
     // the reset object. An edit sends no clients: the server keeps the stored ones.
     const values = methods.getValues() as InboundFormValues;
@@ -658,6 +683,7 @@ export default function InboundFormModal({
         existingId && clearFallbacks
           ? await HttpUtil.post(url, payload, { params: { clearFallbacks: true } })
           : await HttpUtil.post(url, payload);
+      if (isCurrentView?.() === false) return;
       if (msg?.success) {
         const obj = msg.obj as { id?: number; Id?: number } | null;
         const masterId = existingId ?? obj?.id ?? obj?.Id ?? 0;
@@ -670,6 +696,7 @@ export default function InboundFormModal({
         }
         const watch = realityWatchDraft.current;
         if (
+          isCurrentView?.() !== false &&
           mode === 'add' &&
           masterId &&
           parsed.data.streamSettings?.security === 'reality' &&
@@ -846,7 +873,15 @@ export default function InboundFormModal({
         </span>
       </Form.Item>
 
-      <FormField name="trafficReset" label={t('pages.inbounds.periodicTrafficResetTitle')}>
+      <FormField
+        name="trafficReset"
+        label={t('pages.inbounds.periodicTrafficResetTitle')}
+        extra={
+          mode === 'edit' && dbInbound?.nodeId == null && dbInbound?.trafficResetZone
+            ? t('pages.inbounds.trafficResetZoneHint', { zone: dbInbound.trafficResetZone })
+            : undefined
+        }
+      >
         <NativeSelect
           options={TRAFFIC_RESETS.map((r) => ({
             value: r,
@@ -903,6 +938,7 @@ export default function InboundFormModal({
       canAdd={isFallbackHost && fallbacksLoaded}
       fallbacks={fallbacks}
       fallbackChildOptions={fallbackChildOptions}
+      fallbackOptionsFor={fallbackOptionsFor}
       addFallback={addFallback}
       updateFallback={updateFallback}
       removeFallback={removeFallback}
@@ -925,7 +961,7 @@ export default function InboundFormModal({
         />
       )}
 
-      {protocol === Protocols.TUIC && <TuicFields />}
+      {protocol === Protocols.TUIC && <TuicFields key={formSession} />}
 
       {protocol === Protocols.MASQUE && <MasqueSettingsFields />}
 
@@ -945,12 +981,14 @@ export default function InboundFormModal({
           saving={saving}
           selectedVlessAuth={selectedVlessAuth}
           vlessAuthKind={vlessAuthKind}
+          vlessRttMode={vlessRttMode}
           visionCapable={canEnableTlsFlow({
             protocol,
             settings: { decryption: vlessDecryption, encryption: vlessEncryption },
             streamSettings: { network, security },
           })}
           getNewVlessEnc={getNewVlessEnc}
+          onChangeVlessRttMode={handleChangeVlessRttMode}
           clearVlessEnc={clearVlessEnc}
         />
       )}
@@ -1104,21 +1142,15 @@ export default function InboundFormModal({
       {/* Transport masks don't apply to tunnel (a transparent forwarder), so
           its stream tab is just sockopt + TProxy. No proxy client applies one either. */}
       {protocol !== Protocols.TUNNEL && !proxyInbound && (
-        <Controller
-          control={control}
-          name="streamSettings.finalmask"
-          render={({ field }) => (
-            <FinalMaskField
-              key={`${protocol}:${network}`}
-              value={field.value}
-              onChange={field.onChange}
-              network={network}
-              protocol={protocol}
-              side="server"
-              onKcpMtu={(mtu) => setV('streamSettings.kcpSettings.mtu', mtu)}
-            />
-          )}
-        />
+        <FormField name={['streamSettings', 'finalmask']} noStyle>
+          <FinalMaskField
+            key={`${protocol}:${network}`}
+            network={network}
+            protocol={protocol}
+            side="server"
+            onKcpMtu={(mtu) => setV('streamSettings.kcpSettings.mtu', mtu)}
+          />
+        </FormField>
       )}
     </>
   );
@@ -1190,6 +1222,9 @@ export default function InboundFormModal({
             realityWatchDraft.current = entry;
           }}
           onWatchSwitched={(target, serverNames) => {
+            // A switch takes long enough to open another inbound before its reply arrives. The same
+            // one opened again still needs the reply: its form holds the old target.
+            if (dbInbound?.id !== editedInboundId.current) return;
             methods.setValue('streamSettings.realitySettings.target', target);
             methods.setValue('streamSettings.realitySettings.serverNames', serverNames);
             setScanResult(null);
@@ -1317,6 +1352,7 @@ export default function InboundFormModal({
       >
         <FormProvider {...methods}>
           <Form
+            className="compact-form"
             colon={false}
             labelCol={{ sm: { span: 8 } }}
             wrapperCol={{ sm: { span: 14 } }}
