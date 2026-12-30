@@ -112,7 +112,6 @@ describe('detectPanelChannel, supportsExplicitUpdateChannel and isNodePanelUpdat
   });
 });
 
-
 describe('Aghajani Edition dashboard branding', () => {
   it('replaces the development commit label in the dashboard header only', () => {
     expect(formatForkHeaderVersion('dev+fbaaaa6a')).toBe('Aghajani Edition');
